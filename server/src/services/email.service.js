@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const { getClientOrigins } = require('../config/env');
 const {
   PRIMARY_ADMIN_EMAIL,
   RESET_CODE_EXPIRY_MINUTES,
@@ -239,7 +240,7 @@ class EmailService {
     if (typeof rawToken === 'string' && /^\d{6}$/.test(rawToken.trim())) {
       return EmailService.sendVerificationCodeEmail(to, rawToken);
     }
-    const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+    const clientOrigin = getClientOrigins()[0] || 'http://localhost:5173';
     const verificationUrl = `${clientOrigin}/verify-email?token=${rawToken}`;
     const from = EmailService.getFromAddress();
 
@@ -380,7 +381,7 @@ class EmailService {
     if (typeof rawToken === 'string' && /^\d{6}$/.test(rawToken.trim())) {
       return EmailService.sendPasswordResetCodeEmail(to, rawToken.trim());
     }
-    const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+    const clientOrigin = getClientOrigins()[0] || 'http://localhost:5173';
     const resetUrl = `${clientOrigin}/reset-password?token=${rawToken}`;
     const from = EmailService.getFromAddress();
 

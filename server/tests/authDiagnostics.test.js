@@ -173,6 +173,53 @@ describe('Regression Tests — Password Reset Email Diagnostics & Google OAuth H
       expect(logged).toContain('535');
       expect(logged).not.toContain(process.env.EMAIL_PASS);
       expect(logged).not.toMatch(/"code":"\d{6}"/);
+
+      // Cooldown must be cleared on SMTP failure so users can retry right away
+      const adminAfter = await Admin.findOne({ email: PRIMARY_ADMIN_EMAIL });
+      expect(adminAfter.resetCodeResendAfter).toBeNull();
+    });
+
+    it('uses the first origin from comma-separated CLIENT_ORIGIN in legacy link fallbacks', async () => {
+      process.env.CLIENT_ORIGIN = 'https://app.mannacrust.test/, https://preview.mannacrust.test';
+      const sendMail = jest.fn().mockResolvedValue({
+        messageId: 'msg-link',
+        accepted: ['cust@example.com'],
+        rejected: [],
+      });
+      jest.spyOn(EmailService, 'getTransporter').mockReturnValue({ sendMail });
+
+      await EmailService.sendVerificationEmail('cust@example.com', 'raw-token-abc');
+      await EmailService.sendPasswordResetEmail('cust@example.com', 'raw-reset-xyz');
+
+      expect(sendMail.mock.calls[0][0].text).toContain('https://app.mannacrust.test/verify-email?token=raw-token-abc');
+      expect(sendMail.mock.calls[0][0].text).not.toContain('preview.mannacrust.test');
+      expect(sendMail.mock.calls[1][0].text).toContain('https://app.mannacrust.test/reset-password?token=raw-reset-xyz');
+      expect(sendMail.mock.calls[1][0].text).not.toContain('preview.mannacrust.test');
+    });
+
+    it('clears verification resend cooldown in production when SMTP fails', async () => {
+      process.env.NODE_ENV = 'production';
+      process.env.JWT_SECRET = 'prod_test_super_secret_key_at_least_64_characters_long_for_hs256';
+      await User.create({
+        name: 'Unverified Customer',
+        email: 'retry-cust@example.com',
+        passwordHash: await bcrypt.hash('Customer@123', BCRYPT_SALT_ROUNDS),
+        role: 'customer',
+        isVerified: false,
+      });
+
+      jest.spyOn(EmailService, 'getTransporter').mockReturnValue({
+        sendMail: jest.fn().mockRejectedValue(new Error('SMTP temporarily unavailable')),
+      });
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const res = await request(app)
+        .post('/api/auth/resend-code')
+        .send({ email: 'retry-cust@example.com' });
+
+      expect(res.status).toBe(503);
+      const userAfter = await User.findOne({ email: 'retry-cust@example.com' });
+      expect(userAfter.verificationCodeResendAfter).toBeNull();
     });
   });
 
@@ -227,6 +274,43 @@ describe('Regression Tests — Password Reset Email Diagnostics & Google OAuth H
       expect(cbRes.status).toBe(302);
       expect(cbRes.headers.location).toBe('http://localhost:5173/login?error=invalid_state');
       expect(warnSpy.mock.calls.join(' ')).toContain('hasStateCookie');
+    });
+
+    it('redirects provider OAuth errors back to state.from (e.g. /admin/settings)', async () => {
+      const adminState = Buffer.from(JSON.stringify({
+        nonce: 'admin_nonce',
+        from: '/admin/settings',
+        returnTo: '/admin/settings',
+        portal: 'admin',
+      })).toString('base64url');
+      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const cbRes = await request(app)
+        .get(`/api/auth/google/callback?error=access_denied&state=${adminState}`);
+      expect(cbRes.status).toBe(302);
+      expect(cbRes.headers.location).toBe('http://localhost:5173/admin/settings?error=google_cancelled');
+      warnSpy.mockRestore();
+    });
+
+    it('rejects customer JWT on POST /api/auth/admin-logout with 403', async () => {
+      const customer = await User.create({
+        name: 'Regular Customer',
+        email: 'cust-logout@example.com',
+        passwordHash: await bcrypt.hash('Customer@123', BCRYPT_SALT_ROUNDS),
+        role: 'customer',
+        isVerified: true,
+      });
+
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .send({ email: customer.email, password: 'Customer@123' });
+      expect(loginRes.status).toBe(200);
+      const cookie = loginRes.headers['set-cookie'];
+
+      const res = await request(app)
+        .post('/api/auth/admin-logout')
+        .set('Cookie', cookie);
+      expect(res.status).toBe(403);
     });
   });
 });

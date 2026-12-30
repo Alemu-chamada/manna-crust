@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Bell, Lock, LogOut, ShieldCheck, Unlink, User } from 'lucide-react';
 import { AdminLayout } from '../components/layout/AdminLayout';
 import {
@@ -19,6 +20,8 @@ import * as authApi from '../api/auth.api';
 
 export function AdminSettings() {
   const { logout, refreshUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [oauthError, setOauthError] = useState('');
   const [profile, setProfile] = useState({
     name: '',
     email: '',
@@ -73,6 +76,28 @@ export function AdminSettings() {
   useEffect(() => {
     loadProfile();
   }, []);
+
+  useEffect(() => {
+    const errCode = searchParams.get('error');
+    if (errCode) {
+      const errorMap = {
+        cancelled: 'Google linking was cancelled.',
+        google_cancelled: 'Google linking was cancelled.',
+        account_restricted: 'Your account has been restricted. Please contact support.',
+        admin_oauth_unauthorized: 'This Google account is not authorized for administrator access.',
+        google_account_mismatch: 'This Google account does not match the linked administrator identity.',
+        google_oauth_not_configured: 'Google OAuth is not configured in the server environment.',
+        unverified_google_email: 'Your Google email is unverified. Please verify it with Google first.',
+        invalid_state: 'Security verification failed during Google linking. Please try again.',
+        invalid_request: 'Invalid Google OAuth response. Please try again.',
+        oauth_failed: 'Google account linking failed. Please try again.',
+      };
+      setOauthError(errorMap[errCode] || 'Google account linking failed. Please try again.');
+      const next = new URLSearchParams(searchParams);
+      next.delete('error');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -255,6 +280,12 @@ export function AdminSettings() {
               </StatusBadge>
             </div>
 
+            {oauthError && (
+              <div className="mt-4">
+                <Alert type="error">{oauthError}</Alert>
+              </div>
+            )}
+
             <div className="mt-5 rounded-2xl bg-stone-50 p-4 text-xs leading-5 text-stone-600">
               {profile.googleLinked
                 ? `Your administrator account is securely linked to the verified Google account for ${profile.email}. Unrelated Google accounts are blocked.`
@@ -266,7 +297,7 @@ export function AdminSettings() {
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    window.location.href = authApi.getGoogleAuthUrl('/admin/settings', '/login');
+                    window.location.href = authApi.getGoogleAuthUrl('/admin/settings', '/admin/settings');
                   }}
                 >
                   <GoogleIcon className="h-4 w-4" /> Link Google account
