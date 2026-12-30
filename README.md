@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite%208%20%7C%20Tailwind%20CSS-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18 and Vite 8" />
   <img src="https://img.shields.io/badge/Backend-Node.js%2020%2B%20%7C%20Express%204-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js and Express 4" />
   <img src="https://img.shields.io/badge/Database-MongoDB%20%7C%20Mongoose%208-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB and Mongoose 8" />
-  <img src="https://img.shields.io/badge/Tests-139%2F139%20Passing-2EA44F?style=for-the-badge&logo=jest&logoColor=white" alt="139 of 139 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-180%2F180%20Passing-2EA44F?style=for-the-badge&logo=jest&logoColor=white" alt="180 of 180 Tests Passing" />
 </p>
 
 <p align="center">
@@ -180,7 +180,7 @@ sequenceDiagram
 │   │   ├── pages/                  # Home, Dashboard, PizzaBuilder, Checkout, Payment, MyOrders,
 │   │   │                           # OrderTracking, Account, Login, Register, VerifyEmail,
 │   │   │                           # ForgotPassword, ResetPassword, AccessState, NotFound,
-│   │   │                           # AdminLogin, AdminOverview, AdminInventory, AdminOrders,
+│   │   │                           # AdminOverview, AdminInventory, AdminOrders, AdminNotifications,
 │   │   │                           # AdminMenu, AdminCustomers, AdminPayments, AdminSettings
 │   │   ├── utils/                  # formatters.js
 │   │   ├── App.jsx
@@ -205,7 +205,7 @@ sequenceDiagram
     │   ├── services/               # email, googleAuth, inventory, payment
     │   ├── utils/                  # apiResponse, asyncHandler, generateToken, jwt
     │   └── app.js
-    ├── tests/                      # 10 Jest suites (payment lifecycle, admin, auth, tracking, cron)
+    ├── tests/                      # 12 Jest suites (payment lifecycle, admin, auth, tracking, cron)
     ├── .env.example
     ├── package.json
     └── server.js
@@ -346,7 +346,7 @@ docker compose up -d --build
 The backend test suite runs offline using **Jest**, **Supertest**, and **MongoDB Memory Server**:
 
 ```bash
-# Run all 8 backend test suites (139 tests)
+# Run all 12 backend test suites (180 tests)
 npm test --prefix server
 
 # Run ESLint (Airbnb Base, max-warnings 0)
@@ -357,10 +357,10 @@ pnpm --dir client install --frozen-lockfile
 pnpm --dir client run build
 ```
 
-Automated checks run on every push and pull request to `main` / `master` via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+Automated checks run on every push and pull request to `main`, `master`, or `dev` via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ### Development Admin Seed Defaults
-For local testing, `npm run seed` (`server/src/scripts/seedAdmin.js`) seeds an admin account at `/admin/login`:
+For local testing, `npm run seed` (`server/src/scripts/seedAdmin.js`) seeds an admin account (sign in via `/login`):
 - **Email:** `aliechame07@gmail.com` (override via `ADMIN_EMAIL`)
 - **Password:** `Admin@123456` (override via `ADMIN_PASSWORD`)
 

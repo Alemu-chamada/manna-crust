@@ -138,7 +138,8 @@ const buildNotificationsFeed = ({
   // System status notifications
   const smtpReady = EmailService.isConfigured();
   const googleReady = GoogleAuthService.isConfigured();
-  const chapaTestMode = String(process.env.CHAPA_SECRET_KEY || '').startsWith('CHASECK_TEST');
+  const chapaKey = String(process.env.CHAPA_SECRET_KEY || '').trim();
+  const chapaTestMode = chapaKey.startsWith('CHASECK_TEST') || chapaKey.startsWith('CHAPA_TEST_');
 
   notifications.push({
     id: 'sys-gateway-mode',

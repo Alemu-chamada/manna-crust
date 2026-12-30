@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit');
 const authController = require('../controllers/auth.controller');
 const validate = require('../middleware/validate.middleware');
 const requireAuth = require('../middleware/auth.middleware');
+const { requireAdmin } = require('../middleware/role.middleware');
 const asyncHandler = require('../utils/asyncHandler');
 const { PASSWORD_MIN_LENGTH } = require('../config/constants');
 
@@ -112,7 +113,7 @@ router.post(
 router.post('/logout', requireAuth, asyncHandler(authController.logout));
 
 // 6. Admin Logout
-router.post('/admin-logout', requireAuth, asyncHandler(authController.adminLogout));
+router.post('/admin-logout', requireAuth, requireAdmin, asyncHandler(authController.adminLogout));
 
 // 7. Forgot Password
 router.post(

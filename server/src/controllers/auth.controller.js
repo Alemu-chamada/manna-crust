@@ -252,6 +252,8 @@ const resendCode = async (req, res) => {
     await EmailService.sendVerificationCodeEmail(user.email, rawCode);
   } catch (err) {
     if (process.env.NODE_ENV === 'production') {
+      user.verificationCodeResendAfter = null;
+      await user.save().catch(() => {});
       return errorResponse(
         res,
         'Unable to send verification email right now. Please try again shortly.',
@@ -507,6 +509,8 @@ const forgotPassword = async (req, res) => {
       await account.save();
 
       if (process.env.NODE_ENV !== 'test' && !EmailService.isConfigured()) {
+        account.resetCodeResendAfter = null;
+        await account.save().catch(() => {});
         console.error('[PasswordReset] SMTP is not validly configured; cannot send Google-only reset notice.', JSON.stringify({
           accountRole: account.role || 'customer',
           recipientDomain: getEmailDomain(account.email),
@@ -515,6 +519,8 @@ const forgotPassword = async (req, res) => {
         try {
           await EmailService.sendGoogleOnlyResetNoticeEmail(account.email);
         } catch (err) {
+          account.resetCodeResendAfter = null;
+          await account.save().catch(() => {});
           if (process.env.NODE_ENV !== 'test') {
             console.error('[PasswordReset] Failed to send Google sign-in reset notice email:', JSON.stringify({
               accountRole: account.role || 'customer',
@@ -541,6 +547,8 @@ const forgotPassword = async (req, res) => {
       await account.save();
 
       if (process.env.NODE_ENV !== 'test' && !EmailService.isConfigured()) {
+        account.resetCodeResendAfter = null;
+        await account.save().catch(() => {});
         console.error('[PasswordReset] SMTP is not validly configured; cannot send password reset code email.', JSON.stringify({
           accountRole: account.role || 'customer',
           recipientDomain: getEmailDomain(account.email),
@@ -549,6 +557,8 @@ const forgotPassword = async (req, res) => {
         try {
           await EmailService.sendPasswordResetEmail(account.email, rawCode);
         } catch (err) {
+          account.resetCodeResendAfter = null;
+          await account.save().catch(() => {});
           if (process.env.NODE_ENV !== 'test') {
             console.error('[PasswordReset] Failed to send password reset code email:', JSON.stringify({
               accountRole: account.role || 'customer',
@@ -748,6 +758,17 @@ const googleAuthCallback = async (req, res) => {
   const clientOrigin = getClientOrigins()[0] || 'http://localhost:5173';
   const stateCookieOpts = getOAuthStateCookieOptions();
 
+  const { code, state } = req.query;
+  let stateData = {};
+  if (state) {
+    try {
+      stateData = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
+    } catch (parseErr) {
+      // Default to empty state data
+    }
+  }
+  const errorRedirectTarget = sanitizeRelativeRedirect(stateData.from, '/login');
+
   if (req.query.error) {
     res.clearCookie('google_oauth_state', stateCookieOpts);
     if (process.env.NODE_ENV !== 'test') {
@@ -756,25 +777,15 @@ const googleAuthCallback = async (req, res) => {
       }));
     }
     if (req.query.error === 'access_denied') {
-      return res.redirect(`${clientOrigin}/login?error=google_cancelled`);
+      return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=google_cancelled`);
     }
-    return res.redirect(`${clientOrigin}/login?error=oauth_failed`);
+    return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=oauth_failed`);
   }
 
-  const { code, state } = req.query;
   if (!code || !state) {
     res.clearCookie('google_oauth_state', stateCookieOpts);
-    return res.redirect(`${clientOrigin}/login?error=invalid_request`);
+    return res.redirect(`${clientOrigin}${errorRedirectTarget}?error=invalid_request`);
   }
-
-  let stateData = {};
-  try {
-    stateData = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
-  } catch (parseErr) {
-    // Default to empty state data
-  }
-
-  const errorRedirectTarget = sanitizeRelativeRedirect(stateData.from, '/login');
 
   const storedNonce = req.cookies?.google_oauth_state;
   res.clearCookie('google_oauth_state', stateCookieOpts);
