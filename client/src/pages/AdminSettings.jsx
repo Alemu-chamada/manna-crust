@@ -52,6 +52,7 @@ export function AdminSettings() {
 
   const loadProfile = () => {
     setLoading(true);
+    setProfileError('');
     adminApi.getAdminProfile()
       .then((res) => {
         if (res?.success && res?.data?.profile) {
@@ -59,6 +60,7 @@ export function AdminSettings() {
           setProfile({
             name: p.name || '',
             email: p.email || '',
+            role: p.role || 'admin',
             googleLinked: Boolean(p.googleLinked),
             hasPassword: p.hasPassword !== false,
             tokenVersion: p.tokenVersion || 0,
@@ -68,7 +70,14 @@ export function AdminSettings() {
               failedPaymentAlerts: p.notificationPreferences?.failedPaymentAlerts ?? true,
             },
           });
+        } else {
+          setProfileError('Failed to load administrator profile.');
         }
+      })
+      .catch((err) => {
+        setProfileError(
+          err?.response?.data?.message || 'Unable to load administrator profile from the server.',
+        );
       })
       .finally(() => setLoading(false));
   };
